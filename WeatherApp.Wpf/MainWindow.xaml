@@ -3,10 +3,106 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:WeatherApp.Wpf"
+        xmlns:conv="clr-namespace:WeatherApp.Wpf.Converters"
+        xmlns:vm="clr-namespace:WeatherApp.Wpf.ViewModels"
         mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
+        d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
+        Title="Météo"
+        Width="420" Height="560"
+        WindowStartupLocation="CenterScreen">
 
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <conv:WeatherConditionToTextConverter x:Key="ConditionToText" />
+    </Window.Resources>
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Recherche -->
+        <DockPanel Grid.Row="0">
+            <Button DockPanel.Dock="Right"
+                    Content="Rechercher"
+                    Padding="12,4"
+                    Margin="8,0,0,0"
+                    Command="{Binding SearchCommand}" />
+            <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                     Padding="4"
+                     VerticalContentAlignment="Center">
+                <TextBox.InputBindings>
+                    <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
+                </TextBox.InputBindings>
+            </TextBox>
+        </DockPanel>
+
+        <!-- Chargement et erreurs -->
+        <StackPanel Grid.Row="1" Margin="0,12,0,0">
+            <ProgressBar IsIndeterminate="True"
+                         Height="4"
+                         Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}" />
+            <TextBlock Text="{Binding ErrorMessage}"
+                       Foreground="Firebrick"
+                       TextWrapping="Wrap"
+                       Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}" />
+        </StackPanel>
+
+        <!-- Météo -->
+        <StackPanel Grid.Row="2"
+                    Margin="0,16,0,0"
+                    Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}">
+
+            <TextBlock Text="{Binding CityDisplayName}"
+                       FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+
+            <TextBlock Text="{Binding Report.Current.TemperatureCelsius, StringFormat='{}{0:0.#} °C'}"
+                       FontSize="48" />
+
+            <TextBlock Text="{Binding Report.Current.Condition, Converter={StaticResource ConditionToText}}"
+                       FontSize="16" />
+
+            <TextBlock Text="{Binding Report.Current.HumidityPercent, StringFormat='Humidité : {0} %'}"
+                       Margin="0,8,0,0" />
+            <TextBlock Text="{Binding Report.Current.WindSpeedKmh, StringFormat='Vent : {0:0.#} km/h'}" />
+
+            <TextBlock Text="Prévisions"
+                       FontSize="16" FontWeight="SemiBold" Margin="0,16,0,4" />
+
+            <ItemsControl ItemsSource="{Binding Report.Daily}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="0,2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding Date, StringFormat='{}{0:ddd d MMM}'}" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding Condition, Converter={StaticResource ConditionToText}}" />
+                            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                <TextBlock Text="{Binding MinTemperatureCelsius, StringFormat='{}{0:0} °'}"
+                                           Foreground="Gray" />
+                                <TextBlock Text=" / " Foreground="Gray" />
+                                <TextBlock Text="{Binding MaxTemperatureCelsius, StringFormat='{}{0:0} °'}" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+
+        <!-- Attribution obligatoire (licence Open-Meteo) -->
+        <TextBlock Grid.Row="3" Margin="0,12,0,0" FontSize="11" Foreground="Gray">
+            Weather data by
+            <Hyperlink NavigateUri="https://open-meteo.com/"
+                       RequestNavigate="OnHyperlinkRequestNavigate">Open-Meteo.com</Hyperlink>
+        </TextBlock>
     </Grid>
 </Window>
