@@ -9,6 +9,8 @@ using WeatherApp.Core.Abstractions;
 using WeatherApp.Infrastructure.OpenMeteo;
 using WeatherApp.Wpf.ViewModels;
 using Microsoft.Extensions.Logging;
+using WeatherApp.Infrastructure.Storage;
+using System.IO;
 
 namespace WeatherApp.Wpf
 {
@@ -43,6 +45,16 @@ namespace WeatherApp.Wpf
             {
                 client.BaseAddress = new Uri("https://api.open-meteo.com/");
                 client.Timeout = TimeSpan.FromSeconds(10);
+            });
+
+            services.AddSingleton<IFavoriteCityRepository>(_ =>
+            {
+                var folder = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "WeatherApp"
+                    );
+
+                return new JsonFavoriteCityRepository(Path.Combine(folder, "favorites.json"));
             });
 
             services.AddTransient<MainViewModel>();

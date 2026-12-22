@@ -22,6 +22,8 @@ namespace WeatherApp.Wpf
         {
             InitializeComponent();
             DataContext = viewModel;
+
+            Loaded += async (_, _) => await viewModel.InitializeAsync();
         }
 
         private void OnHyperlinkRequestNavigate(object sender, RequestNavigateEventArgs e)

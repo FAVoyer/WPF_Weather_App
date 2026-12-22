@@ -27,8 +27,19 @@ namespace WeatherApp.Tests
 
         private readonly Mock<IGeocodingService> _geocoding = new();
         private readonly Mock<IWeatherService> _weather = new();
+        private readonly Mock<IFavoriteCityRepository> _favorites = new();
 
-        private MainViewModel CreateViewModel() => new(_geocoding.Object, _weather.Object);
+        public MainViewModelTests()
+        {
+            // Par défaut : aucun favori enregistré.
+            // Sans cette configuration, un Mock « souple » renverrait null pour la Task
+            // et InitializeAsync planterait.
+            _favorites
+                .Setup(f => f.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync((IReadOnlyList<City>)Array.Empty<City>());
+        }
+
+        private MainViewModel CreateViewModel() => new(_geocoding.Object, _weather.Object, _favorites.Object);
 
         private void SetupGeocoding(params City[] cities) =>
             _geocoding
@@ -220,6 +231,125 @@ namespace WeatherApp.Tests
             var vm = CreateViewModel();
 
             Assert.Equal(string.Empty, vm.CityDisplayName);
+        }
+
+        // ---------- Favoris ----------
+
+        [Fact]
+        public async Task InitializeAsync_LoadsSavedFavorites()
+        {
+            _favorites
+                .Setup(f => f.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync((IReadOnlyList<City>)new[] { Sherbrooke });
+            var vm = CreateViewModel();
+
+            await vm.InitializeAsync();
+
+            Assert.Equal(new[] { Sherbrooke }, vm.Favorites);
+            Assert.True(vm.HasFavorites);
+        }
+
+        [Fact]
+        public async Task InitializeAsync_ShowsError_WhenStorageFails()
+        {
+            _favorites
+                .Setup(f => f.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new FavoritesStorageException("Lecture impossible."));
+            var vm = CreateViewModel();
+
+            await vm.InitializeAsync();
+
+            Assert.Equal("Lecture impossible.", vm.ErrorMessage);
+            Assert.Empty(vm.Favorites);
+        }
+
+        [Fact]
+        public async Task ToggleFavorite_AddsCity_WhenNotYetFavorite()
+        {
+            SetupGeocoding(Sherbrooke);
+            SetupWeather(SampleReport);
+            var vm = CreateViewModel();
+            vm.SearchText = "Sherbrooke";
+            await vm.SearchCommand.ExecuteAsync(null);
+
+            await vm.ToggleFavoriteCommand.ExecuteAsync(null);
+
+            Assert.Contains(Sherbrooke, vm.Favorites);
+            Assert.True(vm.IsSelectedCityFavorite);
+            _favorites.Verify(f => f.AddAsync(Sherbrooke, It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task ToggleFavorite_RemovesCity_WhenAlreadyFavorite()
+        {
+            SetupGeocoding(Sherbrooke);
+            SetupWeather(SampleReport);
+            var vm = CreateViewModel();
+            vm.SearchText = "Sherbrooke";
+            await vm.SearchCommand.ExecuteAsync(null);
+            await vm.ToggleFavoriteCommand.ExecuteAsync(null);   // ajoute
+
+            await vm.ToggleFavoriteCommand.ExecuteAsync(null);   // retire
+
+            Assert.DoesNotContain(Sherbrooke, vm.Favorites);
+            Assert.False(vm.IsSelectedCityFavorite);
+            _favorites.Verify(f => f.RemoveAsync(Sherbrooke, It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task ToggleFavorite_ShowsError_AndLeavesListUnchanged_WhenStorageFails()
+        {
+            SetupGeocoding(Sherbrooke);
+            SetupWeather(SampleReport);
+            _favorites
+                .Setup(f => f.AddAsync(It.IsAny<City>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new FavoritesStorageException("Écriture impossible."));
+            var vm = CreateViewModel();
+            vm.SearchText = "Sherbrooke";
+            await vm.SearchCommand.ExecuteAsync(null);
+
+            await vm.ToggleFavoriteCommand.ExecuteAsync(null);
+
+            Assert.Equal("Écriture impossible.", vm.ErrorMessage);
+            Assert.Empty(vm.Favorites);
+        }
+
+        [Fact]
+        public void ToggleFavoriteCommand_CannotExecute_WhenNoCityIsSelected()
+        {
+            var vm = CreateViewModel();
+
+            Assert.False(vm.ToggleFavoriteCommand.CanExecute(null));
+        }
+
+        [Fact]
+        public async Task SelectFavorite_LoadsWeather_WithoutCallingGeocoding()
+        {
+            SetupWeather(SampleReport);
+            var vm = CreateViewModel();
+
+            await vm.SelectFavoriteCommand.ExecuteAsync(Sherbrooke);
+
+            Assert.Equal(Sherbrooke, vm.SelectedCity);
+            Assert.Equal(SampleReport, vm.Report);
+            _geocoding.Verify(
+                g => g.SearchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+                Times.Never);
+        }
+
+        [Fact]
+        public async Task RemoveFavorite_RemovesFromListAndRepository()
+        {
+            _favorites
+                .Setup(f => f.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync((IReadOnlyList<City>)new[] { Sherbrooke });
+            var vm = CreateViewModel();
+            await vm.InitializeAsync();
+
+            await vm.RemoveFavoriteCommand.ExecuteAsync(Sherbrooke);
+
+            Assert.Empty(vm.Favorites);
+            _favorites.Verify(f => f.RemoveAsync(Sherbrooke, It.IsAny<CancellationToken>()), Times.Once);
         }
     }
 }
