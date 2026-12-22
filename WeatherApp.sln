@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
-VisualStudioVersion = 17.12.35707.178 d17.12
+VisualStudioVersion = 17.12.35707.178
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WeatherApp.Core", "WeatherApp.Core\WeatherApp.Core.csproj", "{678CD045-1610-47C8-AA4F-2D270F865805}"
 EndProject
@@ -20,6 +20,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WeatherApp.Tests", "Weather
 	ProjectSection(ProjectDependencies) = postProject
 		{20CC7BE2-40B9-4C71-9635-80AB0C691631} = {20CC7BE2-40B9-4C71-9635-80AB0C691631}
 		{678CD045-1610-47C8-AA4F-2D270F865805} = {678CD045-1610-47C8-AA4F-2D270F865805}
+		{C268A1CE-1A81-4B22-B02A-9D9CAD1A1570} = {C268A1CE-1A81-4B22-B02A-9D9CAD1A1570}
 	EndProjectSection
 EndProject
 Global
